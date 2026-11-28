@@ -48,6 +48,8 @@
             minicom
 
             rust-analyzer
+
+            entire
           ];
         };
       }
