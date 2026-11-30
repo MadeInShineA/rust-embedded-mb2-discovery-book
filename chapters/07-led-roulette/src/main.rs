@@ -4,11 +4,7 @@
 
 use cortex_m_rt::entry;
 use embedded_hal::delay::DelayNs;
-use microbit::{
-    display::blocking::Display,
-    hal::{timer::Instance, Timer},
-    Board,
-};
+use microbit::{display::blocking::Display, hal::Timer, Board};
 use panic_rtt_target as _;
 
 const LIGHT_TIMER: u32 = 500;
@@ -26,13 +22,13 @@ impl Coordinate {
     }
 }
 
-fn display_led<T: Instance>(
+fn display_led(
     display: &mut Display,
     coordinate: Coordinate,
     duration: u32,
-    timer: &mut Timer<T>,
+    timer: &mut impl DelayNs,
 ) {
-    let mut new_leds = [[0; 5]; 5];
+    let mut new_leds = [[0; Coordinate::MAX]; Coordinate::MAX];
 
     new_leds[coordinate.y][coordinate.x] = 1;
 
