@@ -3,11 +3,11 @@
 #![no_std]
 
 use cortex_m_rt::entry;
-use embedded_hal::delay::DelayNs;
+use embedded_hal::{delay::DelayNs, digital::InputPin};
 use microbit::{display::blocking::Display, hal::Timer, Board};
 use panic_rtt_target as _;
 
-const LIGHT_TIMER: u32 = 500;
+const LIGHT_TIMER: u32 = 100;
 
 struct Coordinate {
     x: usize,
@@ -17,7 +17,7 @@ struct Coordinate {
 impl Coordinate {
     const MAX: usize = 5;
 
-    fn all() -> impl Iterator<Item = Self> {
+    fn all() -> impl Iterator<Item = Self> + Clone {
         (0..Self::MAX).flat_map(|y| (0..Self::MAX).map(move |x| Self { x, y }))
     }
 }
@@ -43,8 +43,22 @@ fn main() -> ! {
     let mut timer = Timer::new(board.TIMER0);
     let mut display = Display::new(board.display_pins);
 
+    let mut coordinates = Coordinate::all().cycle();
+
+    let mut a_button = board.buttons.button_a;
+    let mut is_paused = false;
+    let mut was_pressed = false;
+
     loop {
-        for coordinate in Coordinate::all() {
+        let is_pressed = a_button.is_low().unwrap();
+
+        if is_pressed && !was_pressed {
+            is_paused.toggle();
+        }
+        was_pressed = is_pressed;
+
+        if !is_paused {
+            let coordinate = coordinates.next().unwrap();
             display_led(&mut display, coordinate, LIGHT_TIMER, &mut timer);
         }
     }
