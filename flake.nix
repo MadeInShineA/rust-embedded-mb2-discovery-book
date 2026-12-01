@@ -34,6 +34,7 @@
             "llvm-tools"
             "rustfmt"
             "clippy"
+            "rust-analyzer"
           ];
         };
       in
@@ -46,8 +47,6 @@
             cargo-binutils
             probe-rs-tools
             minicom
-
-            rust-analyzer
 
             entire
           ];
