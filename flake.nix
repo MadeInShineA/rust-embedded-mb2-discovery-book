@@ -47,8 +47,6 @@
             cargo-binutils
             probe-rs-tools
             minicom
-
-            entire
           ];
         };
       }
