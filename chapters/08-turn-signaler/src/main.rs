@@ -7,10 +7,11 @@ use embedded_hal::digital::InputPin;
 use microbit::{display::blocking::Display, hal::Timer, Board};
 use panic_rtt_target as _;
 
-const LED_DURATION: u32 = 100;
-const NOTHING_DURATION: u32 = 100;
+const FRAME_MS: u32 = 100;
 
-const NOTHING_LED_MATRIX: [[u8; 5]; 5] = [
+type LedDisplay = [[u8; 5]; 5];
+
+const NOTHING_LED_MATRIX: LedDisplay = [
     [0, 0, 0, 0, 0],
     [0, 0, 0, 0, 0],
     [0, 0, 0, 0, 0],
@@ -18,7 +19,7 @@ const NOTHING_LED_MATRIX: [[u8; 5]; 5] = [
     [0, 0, 0, 0, 0],
 ];
 
-const IDLE_LED_MATRIX: [[u8; 5]; 5] = [
+const IDLE_LED_MATRIX: LedDisplay = [
     [0, 0, 0, 0, 0],
     [0, 0, 0, 0, 0],
     [0, 0, 1, 0, 0],
@@ -26,7 +27,7 @@ const IDLE_LED_MATRIX: [[u8; 5]; 5] = [
     [0, 0, 0, 0, 0],
 ];
 
-const LEFT_ARROW_LED_MATRIX: [[u8; 5]; 5] = [
+const LEFT_ARROW_LED_MATRIX: LedDisplay = [
     [0, 0, 1, 0, 0],
     [0, 1, 0, 0, 0],
     [1, 1, 1, 1, 1],
@@ -34,7 +35,7 @@ const LEFT_ARROW_LED_MATRIX: [[u8; 5]; 5] = [
     [0, 0, 1, 0, 0],
 ];
 
-const RIGHT_ARROW_LED_MATRIX: [[u8; 5]; 5] = [
+const RIGHT_ARROW_LED_MATRIX: LedDisplay = [
     [0, 0, 1, 0, 0],
     [0, 0, 0, 1, 0],
     [1, 1, 1, 1, 1],
@@ -42,15 +43,18 @@ const RIGHT_ARROW_LED_MATRIX: [[u8; 5]; 5] = [
     [0, 0, 1, 0, 0],
 ];
 
-#[derive(Debug)]
-enum State {
-    Idle,
-    AJustPressed,
-    ABlinkingStart,
-    ABlinkingEnd,
-    BJustPressed,
-    BBlinkingStart,
-    BBlinkingEnd,
+enum Blink {
+    On,
+    Off,
+}
+
+impl Blink {
+    fn toggle(self) -> Self {
+        match self {
+            Blink::On => Blink::Off,
+            Blink::Off => Blink::On,
+        }
+    }
 }
 
 #[entry]
@@ -63,53 +67,33 @@ fn main() -> ! {
     let mut a_button = board.buttons.button_a;
     let mut b_button = board.buttons.button_b;
 
-    let mut current_state = State::Idle;
+    let mut blink_state = Blink::On;
 
     loop {
         let a_is_pressed = a_button.is_low().unwrap();
         let b_is_pressed = b_button.is_low().unwrap();
 
-        display.clear();
+        let arrow = match (a_is_pressed, b_is_pressed) {
+            (true, false) => Some(LEFT_ARROW_LED_MATRIX),
+            (false, true) => Some(RIGHT_ARROW_LED_MATRIX),
+            _ => None,
+        };
 
-        match (a_is_pressed, b_is_pressed, &current_state) {
-            (true, false, State::Idle) => {
-                display.show(&mut timer, LEFT_ARROW_LED_MATRIX, LED_DURATION);
-                current_state = State::AJustPressed;
+        let frame = match arrow {
+            Some(arrow) => {
+                let frame = match blink_state {
+                    Blink::On => arrow,
+                    Blink::Off => NOTHING_LED_MATRIX,
+                };
+                blink_state = blink_state.toggle();
+                frame
             }
-            (true, false, State::AJustPressed) => {
-                current_state = State::ABlinkingStart;
+            None => {
+                blink_state = Blink::On;
+                IDLE_LED_MATRIX
             }
-            (true, false, State::ABlinkingStart) => {
-                display.show(&mut timer, NOTHING_LED_MATRIX, NOTHING_DURATION);
-                current_state = State::ABlinkingEnd;
-            }
-            (false, true, State::Idle) => {
-                display.show(&mut timer, RIGHT_ARROW_LED_MATRIX, LED_DURATION);
-                current_state = State::BJustPressed;
-            }
-            (false, true, State::BJustPressed) => {
-                current_state = State::BBlinkingStart;
-            }
-            (false, true, State::BBlinkingStart) => {
-                display.show(&mut timer, NOTHING_LED_MATRIX, NOTHING_DURATION);
-                current_state = State::BBlinkingEnd;
-            }
-            (false, false, _) => {
-                display.show(&mut timer, IDLE_LED_MATRIX, LED_DURATION);
-                current_state = State::Idle
-            }
-            (_, _, State::ABlinkingEnd) => {
-                display.show(&mut timer, LEFT_ARROW_LED_MATRIX, LED_DURATION);
-                current_state = State::ABlinkingStart;
-            }
-            (_, _, State::BBlinkingEnd) => {
-                display.show(&mut timer, RIGHT_ARROW_LED_MATRIX, LED_DURATION);
-                current_state = State::BBlinkingStart;
-            }
-            _ => {
-                display.show(&mut timer, IDLE_LED_MATRIX, LED_DURATION);
-                current_state = State::Idle
-            }
-        }
+        };
+
+        display.show(&mut timer, frame, FRAME_MS);
     }
 }
